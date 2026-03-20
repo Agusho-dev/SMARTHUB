@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { getServerOrgId } from '@/lib/actions/helpers'
 
 export async function updateRewardConfig(
   branchId: string,
@@ -37,11 +38,13 @@ export async function updateRewardConfig(
       .eq('id', existing.id)
     error = updateError
   } else {
+    const orgId = await getServerOrgId()
     const { error: insertError } = await supabase
       .from('rewards_config')
       .insert({
         branch_id: branchId,
         ...config,
+        org_id: orgId,
       })
     error = insertError
   }

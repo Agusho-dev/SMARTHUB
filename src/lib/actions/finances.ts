@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { getMonthBoundsStr, getLocalNow } from '@/lib/time-utils'
+import { getServerOrgId } from '@/lib/actions/helpers'
 
 export interface MonthlyFinancial {
   month: string
@@ -192,16 +193,24 @@ export async function upsertFixedExpense(data: {
         is_active: data.is_active ?? true,
       })
       .eq('id', data.id)
-    if (error) return { error: error.message }
+    if (error) {
+      console.error('updateFixedExpense error:', error)
+      return { error: 'No se pudo actualizar el registro' }
+    }
   } else {
+    const orgId = await getServerOrgId()
     const { error } = await supabase.from('fixed_expenses').insert({
       branch_id: data.branch_id,
       name: data.name,
       category: data.category || null,
       amount: data.amount,
       is_active: data.is_active ?? true,
+      org_id: orgId,
     })
-    if (error) return { error: error.message }
+    if (error) {
+      console.error('insertFixedExpense error:', error)
+      return { error: 'No se pudo crear el registro' }
+    }
   }
 
   revalidatePath('/dashboard/finanzas')
@@ -211,7 +220,10 @@ export async function upsertFixedExpense(data: {
 export async function deleteFixedExpense(id: string) {
   const supabase = await createClient()
   const { error } = await supabase.from('fixed_expenses').delete().eq('id', id)
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('deleteFixedExpense error:', error)
+    return { error: 'No se pudo eliminar el registro' }
+  }
   revalidatePath('/dashboard/finanzas')
   return { success: true }
 }

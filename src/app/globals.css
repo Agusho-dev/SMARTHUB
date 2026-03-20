@@ -128,3 +128,71 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ─── Landing page animations ─── */
+
+.landing-gradient-text {
+  background: linear-gradient(135deg, #fff 0%, #a8a8a8 50%, #fff 100%);
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: landing-shimmer 4s ease-in-out infinite;
+}
+
+@keyframes landing-shimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.landing-float-pill {
+  animation: landing-float 6s ease-in-out infinite;
+}
+
+@keyframes landing-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.landing-pulse-dot {
+  animation: landing-pulse 2s ease-in-out infinite;
+}
+
+@keyframes landing-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.landing-orb-1 {
+  animation: landing-orb-drift-1 20s ease-in-out infinite;
+}
+
+.landing-orb-2 {
+  animation: landing-orb-drift-2 25s ease-in-out infinite;
+}
+
+.landing-orb-3 {
+  animation: landing-orb-drift-3 22s ease-in-out infinite;
+}
+
+@keyframes landing-orb-drift-1 {
+  0%, 100% { transform: translate(0, 0); }
+  33% { transform: translate(5%, 3%); }
+  66% { transform: translate(-3%, 5%); }
+}
+
+@keyframes landing-orb-drift-2 {
+  0%, 100% { transform: translate(0, 0); }
+  33% { transform: translate(-4%, -3%); }
+  66% { transform: translate(3%, -5%); }
+}
+
+@keyframes landing-orb-drift-3 {
+  0%, 100% { transform: translate(0, 0); }
+  33% { transform: translate(3%, -4%); }
+  66% { transform: translate(-5%, 3%); }
+}
+
+.bg-gradient-radial {
+  background: radial-gradient(ellipse at center, var(--tw-gradient-from), var(--tw-gradient-to));
+}

@@ -2,6 +2,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { checkinClient, checkinClientByFace, reassignMyBarber } from '@/lib/actions/queue'
 import { registerBarberClockIn, registerBarberClockOut } from '@/lib/actions/attendance'
@@ -73,9 +74,14 @@ function formatPhone(digits: string): string {
 }
 
 export default function CheckinPage() {
+  const searchParams = useSearchParams()
   const [step, setStep] = useState<Step>('branch')
   const [branches, setBranches] = useState<Branch[]>([])
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null)
+  const [orgId, setOrgId] = useState<string | null>(null)
+  const [orgName, setOrgName] = useState<string>('')
+  const [orgLogo, setOrgLogo] = useState<string | null>(null)
+  const [orgError, setOrgError] = useState(false)
   const [wantsEnrollment, setWantsEnrollment] = useState(false)
   const [phone, setPhone] = useState('')
   const [name, setName] = useState('')
@@ -143,34 +149,78 @@ export default function CheckinPage() {
 
   useEffect(() => {
     const supabase = createClient()
-    supabase
-      .from('branches')
-      .select('*')
-      .eq('is_active', true)
-      .then(({ data }) => {
-        if (data) {
-          setBranches(data)
+    const orgSlug = searchParams.get('org')
 
-          // Restore branch from localStorage, but validate it still exists in DB
-          try {
-            const stored = localStorage.getItem(LOCALSTORAGE_KEY)
-            if (stored) {
-              const cachedBranch = JSON.parse(stored) as Branch
-              const found = data.find((b) => b.id === cachedBranch.id)
-              if (found) {
-                setSelectedBranch(found)
-                setStep('home')
-              } else {
-                // Cached branch no longer exists — clear it
-                localStorage.removeItem(LOCALSTORAGE_KEY)
-              }
-            }
-          } catch {
-            localStorage.removeItem(LOCALSTORAGE_KEY)
+    async function init() {
+      // Resolve org_id from URL slug
+      let resolvedOrgId: string | null = null
+      if (orgSlug) {
+        const { data: org } = await supabase
+          .from('organizations')
+          .select('id, name')
+          .eq('slug', orgSlug)
+          .eq('status', 'active')
+          .single()
+        resolvedOrgId = org?.id ?? null
+        if (org) setOrgName(org.name)
+      } else {
+        // Try to infer from cached branch
+        try {
+          const stored = localStorage.getItem(LOCALSTORAGE_KEY)
+          if (stored) {
+            const cachedBranch = JSON.parse(stored) as Branch
+            if (cachedBranch.org_id) resolvedOrgId = cachedBranch.org_id
           }
+        } catch { /* ignore */ }
+      }
+
+      if (!resolvedOrgId) {
+        setOrgError(true)
+        return
+      }
+
+      setOrgId(resolvedOrgId)
+
+      // Fetch white-label config for logo
+      const { data: wl } = await supabase
+        .from('white_label_config')
+        .select('logo_url, app_name')
+        .eq('org_id', resolvedOrgId)
+        .maybeSingle()
+      if (wl?.app_name) setOrgName(wl.app_name)
+      if (wl?.logo_url) setOrgLogo(wl.logo_url)
+
+      // Load branches scoped to this org
+      const { data } = await supabase
+        .from('branches')
+        .select('*')
+        .eq('org_id', resolvedOrgId)
+        .eq('is_active', true)
+
+      if (data) {
+        setBranches(data)
+
+        // Restore branch from localStorage, but validate it belongs to this org
+        try {
+          const stored = localStorage.getItem(LOCALSTORAGE_KEY)
+          if (stored) {
+            const cachedBranch = JSON.parse(stored) as Branch
+            const found = data.find((b) => b.id === cachedBranch.id)
+            if (found) {
+              setSelectedBranch(found)
+              setStep('home')
+            } else {
+              localStorage.removeItem(LOCALSTORAGE_KEY)
+            }
+          }
+        } catch {
+          localStorage.removeItem(LOCALSTORAGE_KEY)
         }
-      })
-  }, [])
+      }
+    }
+
+    init()
+  }, [searchParams])
 
   useEffect(() => {
     return () => {
@@ -1131,7 +1181,24 @@ export default function CheckinPage() {
     <div className="h-dvh flex flex-col items-center select-none overflow-hidden bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.03)_0%,transparent_60%)] py-3 md:py-4">
       {backButton}
       {/* ═══════════════ BRANCH SELECTION ═══════════════ */}
-      {step === 'branch' && (
+      {step === 'branch' && orgError && (
+        <div
+          key="org-error"
+          className="w-full max-w-sm flex flex-col items-center gap-6 px-4 my-auto animate-in fade-in duration-500"
+        >
+          <div className="size-20 rounded-[1.5rem] bg-white/4 border border-white/10 flex items-center justify-center">
+            <Settings2 className="size-10 text-white/40" strokeWidth={1.5} />
+          </div>
+          <div className="text-center">
+            <h1 className="text-2xl font-bold tracking-tight">Kiosko no configurado</h1>
+            <p className="text-muted-foreground mt-2">
+              Este kiosko necesita un parámetro <code className="text-xs bg-white/10 px-1.5 py-0.5 rounded">?org=tu-slug</code> en la URL para identificar la organización.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {step === 'branch' && !orgError && (
         <div
           key={`branch-${animKey}`}
           className="w-full max-w-sm md:max-w-2xl flex flex-col items-center gap-6 md:gap-8 px-4 md:px-8 my-auto animate-in fade-in zoom-in-95 duration-500"
@@ -1142,19 +1209,15 @@ export default function CheckinPage() {
             </div>
             <div className="text-center">
               <h1 className="text-3xl md:text-5xl font-bold tracking-tight">
-                Monaco Smart Barber
+                {selectedBranch?.name ?? 'Bienvenido'}
               </h1>
-              <p className="text-lg md:text-xl text-muted-foreground mt-2 md:mt-3">Bienvenido</p>
+              <p className="text-lg md:text-xl text-muted-foreground mt-2 md:mt-3">Seleccioná tu sucursal</p>
             </div>
           </div>
 
           <div className="w-24 h-px bg-white/10" />
 
           <div className="w-full space-y-4">
-            <p className="text-center text-muted-foreground text-base md:text-lg">
-              Seleccioná tu sucursal
-            </p>
-
             {branches.length === 0 ? (
               <div className="flex items-center justify-center py-10 md:py-16">
                 <Loader2 className="size-8 animate-spin text-muted-foreground" />
@@ -1195,12 +1258,19 @@ export default function CheckinPage() {
           className="w-full max-w-sm md:max-w-2xl flex flex-col items-center justify-center gap-3 md:gap-4 px-4 md:px-8 py-4 md:py-6 my-auto animate-in fade-in zoom-in-95 duration-500"
         >
           <div className="flex flex-col items-center gap-2">
-            <div className="size-14 md:size-16 rounded-[1.25rem] md:rounded-2xl overflow-hidden flex items-center justify-center">
-              <img src="/logo-monaco.png" alt="Monaco Smart Barber" className="w-full h-full object-contain" />
-            </div>
+            {orgLogo && (
+              <div className="size-14 md:size-16 rounded-[1.25rem] md:rounded-2xl overflow-hidden flex items-center justify-center">
+                <img src={orgLogo} alt={orgName} className="w-full h-full object-contain" />
+              </div>
+            )}
+            {!orgLogo && (
+              <div className="size-14 md:size-16 rounded-[1.25rem] md:rounded-2xl bg-white/4 border border-white/10 flex items-center justify-center">
+                <Scissors className="size-7 md:size-8 text-white" strokeWidth={1.5} />
+              </div>
+            )}
             <div className="text-center">
               <h1 className="text-2xl md:text-4xl font-bold tracking-tight">
-                Monaco Smart Barber
+                {orgName || 'Check-in'}
               </h1>
               <div className="flex items-center justify-center gap-2 mt-1 md:mt-2">
                 <MapPin className="size-4 text-muted-foreground" />

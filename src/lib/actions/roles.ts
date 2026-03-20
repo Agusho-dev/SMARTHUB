@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { getServerOrgId } from '@/lib/actions/helpers'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -40,7 +41,10 @@ export async function getRoles() {
         .select('*, role_branch_scope(branch_id)')
         .order('name')
 
-    if (error) return { error: error.message, data: null }
+    if (error) {
+      console.error('getRoles error:', error)
+      return { error: 'Ocurrió un error. Intentá de nuevo.', data: null }
+    }
     return { error: null, data: roles }
 }
 
@@ -56,29 +60,38 @@ export async function createRole(input: {
 }) {
     const { supabase } = await requireOwner()
 
+    const orgId = await getServerOrgId()
     const { data: role, error: roleError } = await supabase
         .from('roles')
         .insert({
             name: input.name,
             description: input.description || null,
             permissions: input.permissions,
+            org_id: orgId,
         })
         .select('id')
         .single()
 
-    if (roleError) return { error: roleError.message }
+    if (roleError) {
+      console.error('createRole error:', roleError)
+      return { error: 'No se pudo crear el registro' }
+    }
 
     // Insert branch scopes if any
     if (input.branchIds.length > 0) {
         const scopeRows = input.branchIds.map((branchId) => ({
             role_id: role.id,
             branch_id: branchId,
+            org_id: orgId,
         }))
         const { error: scopeError } = await supabase
             .from('role_branch_scope')
             .insert(scopeRows)
 
-        if (scopeError) return { error: scopeError.message }
+        if (scopeError) {
+          console.error('createRole scopeInsert error:', scopeError)
+          return { error: 'No se pudo crear el registro' }
+        }
     }
 
     revalidatePath('/dashboard/equipo')
@@ -109,21 +122,29 @@ export async function updateRole(
         })
         .eq('id', roleId)
 
-    if (updateError) return { error: updateError.message }
+    if (updateError) {
+      console.error('updateRole error:', updateError)
+      return { error: 'No se pudo actualizar el registro' }
+    }
 
     // Replace branch scopes: delete all, then insert new
     await supabase.from('role_branch_scope').delete().eq('role_id', roleId)
 
     if (input.branchIds.length > 0) {
+        const orgId = await getServerOrgId()
         const scopeRows = input.branchIds.map((branchId) => ({
             role_id: roleId,
             branch_id: branchId,
+            org_id: orgId,
         }))
         const { error: scopeError } = await supabase
             .from('role_branch_scope')
             .insert(scopeRows)
 
-        if (scopeError) return { error: scopeError.message }
+        if (scopeError) {
+          console.error('updateRole scopeInsert error:', scopeError)
+          return { error: 'No se pudo actualizar el registro' }
+        }
     }
 
     revalidatePath('/dashboard/equipo')
@@ -150,7 +171,10 @@ export async function deleteRole(roleId: string) {
 
     const { error } = await supabase.from('roles').delete().eq('id', roleId)
 
-    if (error) return { error: error.message }
+    if (error) {
+      console.error('deleteRole error:', error)
+      return { error: 'No se pudo eliminar el registro' }
+    }
 
     revalidatePath('/dashboard/equipo')
     return { error: null }
@@ -168,7 +192,10 @@ export async function assignRoleToStaff(staffId: string, roleId: string | null) 
         .update({ role_id: roleId })
         .eq('id', staffId)
 
-    if (error) return { error: error.message }
+    if (error) {
+      console.error('assignRoleToStaff error:', error)
+      return { error: 'No se pudo actualizar el registro' }
+    }
 
     revalidatePath('/dashboard/equipo')
     revalidatePath('/dashboard/barberos')

@@ -5,7 +5,7 @@ import { fetchBarberPerformance } from '@/lib/actions/barber-panel'
 import { RendimientoClient } from './rendimiento-client'
 
 export const metadata: Metadata = {
-    title: 'Mi Rendimiento | Monaco Smart Barber',
+    title: 'Mi Rendimiento',
 }
 
 export default async function RendimientoPage() {

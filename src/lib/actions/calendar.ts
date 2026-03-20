@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getServerOrgId } from '@/lib/actions/helpers'
 import { revalidatePath } from 'next/cache'
 
 export async function getStaffSchedules(staffId: string) {
@@ -32,9 +33,13 @@ export async function saveScheduleBlocks(
     .eq('staff_id', staffId)
     .eq('day_of_week', dayOfWeek)
 
-  if (delError) return { error: delError.message }
+  if (delError) {
+    console.error('deleteScheduleBlocks error:', delError)
+    return { error: 'No se pudo eliminar el registro' }
+  }
 
   if (blocks.length > 0) {
+    const org_id = await getServerOrgId()
     const rows = blocks.map((b, i) => ({
       staff_id: staffId,
       day_of_week: dayOfWeek,
@@ -42,13 +47,17 @@ export async function saveScheduleBlocks(
       start_time: b.start_time,
       end_time: b.end_time,
       is_active: true,
+      org_id,
     }))
 
     const { error: insError } = await supabase
       .from('staff_schedules')
       .insert(rows)
 
-    if (insError) return { error: insError.message }
+    if (insError) {
+      console.error('insertScheduleBlocks error:', insError)
+      return { error: 'No se pudo crear el registro' }
+    }
   }
 
   revalidatePath('/dashboard/calendario')
@@ -67,7 +76,10 @@ export async function deleteSchedule(staffId: string, dayOfWeek: number) {
     .delete()
     .eq('staff_id', staffId)
     .eq('day_of_week', dayOfWeek)
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('deleteSchedule error:', error)
+    return { error: 'No se pudo eliminar el registro' }
+  }
   revalidatePath('/dashboard/calendario')
   return { success: true }
 }
@@ -85,13 +97,17 @@ export async function getScheduleExceptions(staffId: string) {
 
 export async function upsertException(staffId: string, exceptionDate: string, isAbsent: boolean, reason: string | null) {
   const supabase = await createClient()
+  const org_id = await getServerOrgId()
   const { error } = await supabase
     .from('staff_schedule_exceptions')
     .upsert(
-      { staff_id: staffId, exception_date: exceptionDate, is_absent: isAbsent, reason },
+      { staff_id: staffId, exception_date: exceptionDate, is_absent: isAbsent, reason, org_id },
       { onConflict: 'staff_id,exception_date' }
     )
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('upsertException error:', error)
+    return { error: 'No se pudo actualizar el registro' }
+  }
   revalidatePath('/dashboard/calendario')
   return { success: true }
 }
@@ -103,7 +119,10 @@ export async function deleteException(staffId: string, exceptionDate: string) {
     .delete()
     .eq('staff_id', staffId)
     .eq('exception_date', exceptionDate)
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('deleteException error:', error)
+    return { error: 'No se pudo eliminar el registro' }
+  }
   revalidatePath('/dashboard/calendario')
   return { success: true }
 }

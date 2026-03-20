@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getServerOrgId } from '@/lib/actions/helpers'
 
 export async function createReviewRequest(
     clientId: string,
@@ -20,6 +21,7 @@ export async function createReviewRequest(
         return { token: existing.token }
     }
 
+    const orgId = await getServerOrgId()
     const { data, error } = await supabase
         .from('review_requests')
         .insert({
@@ -27,6 +29,7 @@ export async function createReviewRequest(
             branch_id: branchId,
             visit_id: visitId,
             barber_id: barberId,
+            org_id: orgId,
         })
         .select('token')
         .single()
@@ -71,6 +74,7 @@ export async function submitReview(
         return { error: 'Esta solicitud ya fue completada' }
     }
 
+    const orgId = await getServerOrgId()
     const { error: revError } = await supabase
         .from('client_reviews')
         .insert({
@@ -80,7 +84,8 @@ export async function submitReview(
             rating,
             category,
             comment,
-            redirected_to_google: redirectedToGoogle
+            redirected_to_google: redirectedToGoogle,
+            org_id: orgId,
         })
 
     if (revError) return { error: 'Error al enviar reseña' }

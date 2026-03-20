@@ -14,8 +14,11 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "Monaco Smart Barber",
-  description: "Sistema inteligente de gestión para barberías",
+  title: {
+    default: "SmartHub — Software inteligente para negocios",
+    template: "%s | SmartHub",
+  },
+  description: "SmartHub ofrece soluciones SaaS verticales como Barber.OS para gestionar tu negocio de forma simple, moderna y eficiente.",
 }
 
 export const viewport: Viewport = {

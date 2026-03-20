@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { QueuePanel } from '@/components/barber/queue-panel'
 
 export const metadata: Metadata = {
-  title: 'Cola | Monaco Smart Barber',
+  title: 'Cola',
 }
 
 export default async function ColaPage() {

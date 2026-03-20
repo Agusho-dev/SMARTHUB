@@ -129,7 +129,7 @@ export function EstadisticasClient({ initialData }: Props) {
 
   const handleExportPDF = async () => {
     await exportPDF(
-      'Reporte de Estadísticas – Monaco Smart Barber',
+      'Reporte de Estadísticas',
       ['Barbero', 'Cortes', 'Ingresos', 'Clientes', 'Comisión'],
       data.ranking.map((r) => [
         r.name,

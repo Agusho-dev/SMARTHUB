@@ -5,7 +5,7 @@ import { fetchBarberHistory } from '@/lib/actions/barber-panel'
 import { HistorialClient } from './historial-client'
 
 export const metadata: Metadata = {
-    title: 'Mi Historial | Monaco Smart Barber',
+    title: 'Mi Historial',
 }
 
 export default async function HistorialPage() {

@@ -4,6 +4,7 @@ import { useState, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, Pencil, Power, Trash2, Camera, Clock } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { createStaffAction, updateStaffAction } from '@/lib/actions/staff'
 import { useBranchStore } from '@/stores/branch-store'
 import { formatCurrency } from '@/lib/format'
 import type { Staff, Branch, UserRole, Role } from '@/lib/types/database'
@@ -218,20 +219,20 @@ export function BarberosClient({ barbers, branches, todayVisits, roles, serviceH
     let savedStaffId = editingId
 
     if (editingId) {
-      const { error } = await supabase.from('staff').update(data).eq('id', editingId)
-      if (error) {
-        alert('Error al actualizar staff: ' + error.message)
+      const result = await updateStaffAction(editingId, data)
+      if (result.error) {
+        alert(result.error)
         setSaving(false)
         return
       }
     } else {
-      const { data: inserted, error } = await supabase.from('staff').insert(data).select('id').single()
-      if (error) {
-        alert('Error al crear staff: ' + error.message)
+      const result = await createStaffAction(data)
+      if (result.error) {
+        alert(result.error)
         setSaving(false)
         return
       }
-      if (inserted) savedStaffId = inserted.id
+      if ('staffId' in result) savedStaffId = result.staffId
     }
 
     // Handle auth linkage if email and password provided

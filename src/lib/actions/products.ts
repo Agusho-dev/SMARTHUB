@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { getServerOrgId } from '@/lib/actions/helpers'
 
 export async function getProducts(branchId?: string) {
     const supabase = await createClient()
@@ -16,7 +17,10 @@ export async function getProducts(branchId?: string) {
     }
 
     const { data, error } = await query
-    if (error) return { error: error.message }
+    if (error) {
+      console.error('getProducts error:', error)
+      return { error: 'Ocurrió un error. Intentá de nuevo.' }
+    }
     return { products: data }
 }
 
@@ -30,6 +34,7 @@ export async function upsertProduct(data: {
     stock: number | null
 }) {
     const supabase = await createClient()
+    const org_id = await getServerOrgId()
 
     if (data.id) {
         const { error } = await supabase
@@ -43,7 +48,10 @@ export async function upsertProduct(data: {
             })
             .eq('id', data.id)
 
-        if (error) return { error: error.message }
+        if (error) {
+          console.error('updateProduct error:', error)
+          return { error: 'No se pudo actualizar el registro' }
+        }
     } else {
         const { error } = await supabase.from('products').insert([
             {
@@ -53,10 +61,14 @@ export async function upsertProduct(data: {
                 sale_price: data.sale_price,
                 barber_commission: data.barber_commission,
                 stock: data.stock,
+                org_id,
             },
         ])
 
-        if (error) return { error: error.message }
+        if (error) {
+          console.error('insertProduct error:', error)
+          return { error: 'No se pudo crear el registro' }
+        }
     }
 
     revalidatePath('/dashboard/productos')
@@ -70,7 +82,10 @@ export async function toggleProduct(id: string, isActive: boolean) {
         .update({ is_active: isActive })
         .eq('id', id)
 
-    if (error) return { error: error.message }
+    if (error) {
+      console.error('toggleProduct error:', error)
+      return { error: 'No se pudo actualizar el registro' }
+    }
     revalidatePath('/dashboard/productos')
     return { success: true }
 }
@@ -93,7 +108,10 @@ export async function deleteProduct(id: string) {
         .delete()
         .eq('id', id)
 
-    if (error) return { error: error.message }
+    if (error) {
+      console.error('deleteProduct error:', error)
+      return { error: 'No se pudo eliminar el registro' }
+    }
     revalidatePath('/dashboard/productos')
     return { success: true }
 }
@@ -115,6 +133,9 @@ export async function getProductSales(branchId: string, startDate?: string, endD
     }
 
     const { data, error } = await query
-    if (error) return { error: error.message }
+    if (error) {
+      console.error('getProductSales error:', error)
+      return { error: 'Ocurrió un error. Intentá de nuevo.' }
+    }
     return { sales: data }
 }

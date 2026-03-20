@@ -9,7 +9,7 @@ import { ArrowLeft, Banknote, CreditCard, ArrowRightLeft, Wallet } from 'lucide-
 import type { PaymentMethod } from '@/lib/types/database'
 
 export const metadata: Metadata = {
-  title: 'Facturación del día | Monaco Smart Barber',
+  title: 'Facturación del día',
 }
 
 const PAYMENT_LABELS: Record<PaymentMethod, string> = {

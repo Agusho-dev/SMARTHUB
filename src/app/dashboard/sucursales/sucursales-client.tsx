@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, Pencil, Users, Scissors, Clock, DollarSign } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
 import { formatCurrency } from '@/lib/format'
+import { createBranchAction, updateBranchAction } from '@/lib/actions/branches'
 import type { Branch, BranchOccupancy } from '@/lib/types/database'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -53,7 +53,6 @@ const emptyForm = {
 
 export function SucursalesClient({ branches, staff, todayVisits, occupancy }: Props) {
   const router = useRouter()
-  const supabase = createClient()
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -98,10 +97,14 @@ export function SucursalesClient({ branches, staff, todayVisits, occupancy }: Pr
       phone: form.phone || null,
     }
 
-    if (editingId) {
-      await supabase.from('branches').update(data).eq('id', editingId)
-    } else {
-      await supabase.from('branches').insert(data)
+    const result = editingId
+      ? await updateBranchAction(editingId, data)
+      : await createBranchAction(data)
+
+    if ('error' in result && result.error) {
+      alert(result.error)
+      setSaving(false)
+      return
     }
 
     setSaving(false)

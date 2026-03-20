@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getOrgIdFromUser } from '@/lib/org-context'
 
 export interface HeatmapCell {
   day: number
@@ -56,12 +57,14 @@ export async function fetchStats(
   branchId?: string | null
 ): Promise<StatsData> {
   const supabase = await createClient()
+  const orgId = await getOrgIdFromUser()
 
   let vq = supabase
     .from('visits')
     .select(
       'id, branch_id, client_id, barber_id, amount, payment_method, completed_at, commission_amount, barber:staff(full_name)'
     )
+    .eq('org_id', orgId)
     .gte('completed_at', fromISO)
     .lte('completed_at', toISO)
     .order('completed_at')
@@ -78,6 +81,7 @@ export async function fetchStats(
   const { count: newCount } = await supabase
     .from('clients')
     .select('id', { count: 'exact', head: true })
+    .eq('org_id', orgId)
     .gte('created_at', fromISO)
     .lte('created_at', toISO)
 
@@ -86,6 +90,7 @@ export async function fetchStats(
   let sq = supabase
     .from('visits')
     .select('client_id, completed_at')
+    .eq('org_id', orgId)
     .gte('completed_at', segFrom.toISOString())
   if (branchId) sq = sq.eq('branch_id', branchId)
   const { data: segVisits } = await sq
@@ -93,6 +98,7 @@ export async function fetchStats(
   const { count: totalClients } = await supabase
     .from('clients')
     .select('id', { count: 'exact', head: true })
+    .eq('org_id', orgId)
 
   const safe = visits ?? []
 

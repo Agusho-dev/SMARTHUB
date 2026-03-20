@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getServerOrgId } from '@/lib/actions/helpers'
 import { revalidatePath } from 'next/cache'
 import type { SalaryScheme } from '@/lib/types/database'
 
@@ -16,13 +17,17 @@ export async function getSalaryConfig(staffId: string) {
 
 export async function upsertSalaryConfig(staffId: string, scheme: SalaryScheme, baseAmount: number, commissionPct: number) {
   const supabase = await createClient()
+  const org_id = await getServerOrgId()
   const { error } = await supabase
     .from('salary_configs')
     .upsert(
-      { staff_id: staffId, scheme, base_amount: baseAmount, commission_pct: commissionPct },
+      { staff_id: staffId, scheme, base_amount: baseAmount, commission_pct: commissionPct, org_id },
       { onConflict: 'staff_id' }
     )
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('upsertSalaryConfig error:', error)
+    return { error: 'No se pudo actualizar el registro' }
+  }
   revalidatePath('/dashboard/sueldos')
   return { success: true }
 }
@@ -36,6 +41,7 @@ export async function calculateAndSaveSalary(staffId: string, periodStart: strin
     p_period_end: periodEnd,
   })
 
+  const org_id = await getServerOrgId()
   const { data, error } = await supabase
     .from('salary_payments')
     .insert({
@@ -43,11 +49,15 @@ export async function calculateAndSaveSalary(staffId: string, periodStart: strin
       period_start: periodStart,
       period_end: periodEnd,
       calculated_amount: amount ?? 0,
+      org_id,
     })
     .select('id')
     .single()
 
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('calculateAndSaveSalary error:', error)
+    return { error: 'No se pudo crear el registro' }
+  }
   revalidatePath('/dashboard/sueldos')
   return { success: true, paymentId: data.id, calculatedAmount: amount ?? 0 }
 }
@@ -58,7 +68,10 @@ export async function markSalaryAsPaid(paymentId: string, notes?: string) {
     .from('salary_payments')
     .update({ is_paid: true, paid_at: new Date().toISOString(), notes: notes ?? null })
     .eq('id', paymentId)
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('markSalaryAsPaid error:', error)
+    return { error: 'No se pudo actualizar el registro' }
+  }
   revalidatePath('/dashboard/sueldos')
   return { success: true }
 }

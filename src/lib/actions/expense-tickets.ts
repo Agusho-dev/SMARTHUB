@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { getLocalDateStr } from '@/lib/time-utils'
+import { getServerOrgId } from '@/lib/actions/helpers'
 
 export async function getExpenseTickets(branchId: string, startDate?: string, endDate?: string) {
     const supabase = await createClient()
@@ -21,7 +22,10 @@ export async function getExpenseTickets(branchId: string, startDate?: string, en
     }
 
     const { data, error } = await query
-    if (error) return { error: error.message }
+    if (error) {
+      console.error('getExpenseTickets error:', error)
+      return { error: 'Ocurrió un error. Intentá de nuevo.' }
+    }
     return { expenses: data }
 }
 
@@ -37,6 +41,7 @@ export async function createExpenseTicket(data: {
 }) {
     const supabase = await createClient()
 
+    const orgId = await getServerOrgId()
     const { error } = await supabase.from('expense_tickets').insert([
         {
             branch_id: data.branch_id,
@@ -47,10 +52,14 @@ export async function createExpenseTicket(data: {
             created_by: data.created_by || null,
             expense_date: data.expense_date || getLocalDateStr(),
             payment_account_id: data.payment_account_id || null,
+            org_id: orgId,
         },
     ])
 
-    if (error) return { error: error.message }
+    if (error) {
+      console.error('createExpenseTicket error:', error)
+      return { error: 'No se pudo crear el registro' }
+    }
 
     revalidatePath('/dashboard/finanzas')
     return { success: true }
@@ -64,7 +73,10 @@ export async function deleteExpenseTicket(id: string) {
         .delete()
         .eq('id', id)
 
-    if (error) return { error: error.message }
+    if (error) {
+      console.error('deleteExpenseTicket error:', error)
+      return { error: 'No se pudo eliminar el registro' }
+    }
 
     revalidatePath('/dashboard/finanzas')
     return { success: true }

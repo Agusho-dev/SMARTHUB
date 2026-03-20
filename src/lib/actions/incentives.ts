@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import type { IncentiveMetric, IncentivePeriod } from '@/lib/types/database'
+import { getServerOrgId } from '@/lib/actions/helpers'
 
 export async function getIncentiveRules(branchId: string) {
   const supabase = await createClient()
@@ -16,6 +17,7 @@ export async function getIncentiveRules(branchId: string) {
 
 export async function upsertIncentiveRule(formData: FormData) {
   const supabase = await createClient()
+  const org_id = await getServerOrgId()
   const id = formData.get('id') as string | null
   const branchId = formData.get('branch_id') as string
   const name = (formData.get('name') as string).trim()
@@ -34,12 +36,18 @@ export async function upsertIncentiveRule(formData: FormData) {
       .from('incentive_rules')
       .update({ name, description, metric, threshold, reward_amount: rewardAmount, period })
       .eq('id', id)
-    if (error) return { error: error.message }
+    if (error) {
+      console.error('updateIncentiveRule error:', error)
+      return { error: 'No se pudo actualizar el registro' }
+    }
   } else {
     const { error } = await supabase
       .from('incentive_rules')
-      .insert({ branch_id: branchId, name, description, metric, threshold, reward_amount: rewardAmount, period })
-    if (error) return { error: error.message }
+      .insert({ branch_id: branchId, name, description, metric, threshold, reward_amount: rewardAmount, period, org_id })
+    if (error) {
+      console.error('insertIncentiveRule error:', error)
+      return { error: 'No se pudo crear el registro' }
+    }
   }
 
   revalidatePath('/dashboard/incentivos')
@@ -52,7 +60,10 @@ export async function toggleIncentiveRule(id: string, isActive: boolean) {
     .from('incentive_rules')
     .update({ is_active: isActive })
     .eq('id', id)
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('toggleIncentiveRule error:', error)
+    return { error: 'No se pudo actualizar el registro' }
+  }
   revalidatePath('/dashboard/incentivos')
   return { success: true }
 }
@@ -60,21 +71,29 @@ export async function toggleIncentiveRule(id: string, isActive: boolean) {
 export async function deleteIncentiveRule(id: string) {
   const supabase = await createClient()
   const { error } = await supabase.from('incentive_rules').delete().eq('id', id)
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('deleteIncentiveRule error:', error)
+    return { error: 'No se pudo eliminar el registro' }
+  }
   revalidatePath('/dashboard/incentivos')
   return { success: true }
 }
 
 export async function logAchievement(staffId: string, ruleId: string, periodLabel: string, amountEarned: number, notes?: string) {
   const supabase = await createClient()
+  const org_id = await getServerOrgId()
   const { error } = await supabase.from('incentive_achievements').insert({
     staff_id: staffId,
     rule_id: ruleId,
     period_label: periodLabel,
     amount_earned: amountEarned,
     notes: notes ?? null,
+    org_id,
   })
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('logAchievement error:', error)
+    return { error: 'No se pudo crear el registro' }
+  }
   revalidatePath('/dashboard/incentivos')
   return { success: true }
 }

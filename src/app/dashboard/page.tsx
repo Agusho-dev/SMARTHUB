@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { OverviewClient } from './overview-client'
 import { redirect } from 'next/navigation'
 import { getLocalDayBounds, getLocalNow } from '@/lib/time-utils'
+import { getOrgIdFromUser } from '@/lib/org-context'
 
 export default async function DashboardPage() {
   const supabase = await createClient()
@@ -12,10 +13,14 @@ export default async function DashboardPage() {
 
   if (!authUser) redirect('/login')
 
+  const orgId = await getOrgIdFromUser()
+  if (!orgId) redirect('/login')
+
   const { data: staff } = await supabase
     .from('staff')
     .select('role, role_id')
     .eq('auth_user_id', authUser.id)
+    .eq('org_id', orgId)
     .single()
 
   const isOwnerOrAdmin = ['owner', 'admin'].includes(staff?.role || '')
@@ -25,6 +30,7 @@ export default async function DashboardPage() {
       .from('roles')
       .select('permissions')
       .eq('id', staff.role_id)
+      .eq('org_id', orgId)
       .single()
     roleData = role
   }
@@ -76,22 +82,26 @@ export default async function DashboardPage() {
     supabase
       .from('visits')
       .select('*, client:clients(*), barber:staff(*), service:services(*)')
+      .eq('org_id', orgId)
       .gte('completed_at', todayStart)
       .lte('completed_at', todayEnd)
       .order('completed_at', { ascending: false }),
-    supabase.from('branch_occupancy').select('*'),
+    supabase.from('branch_occupancy').select('*').eq('org_id', orgId),
     supabase
       .from('clients')
       .select('*', { count: 'exact', head: true })
+      .eq('org_id', orgId)
       .gte('created_at', monthStartStr),
     supabase
       .from('visits')
       .select('*, client:clients(*), barber:staff(*), service:services(*)')
+      .eq('org_id', orgId)
       .order('completed_at', { ascending: false })
       .limit(10),
     supabase
       .from('visits')
       .select('client_id, branch_id, completed_at')
+      .eq('org_id', orgId)
       .gte('completed_at', new Date(localNow.getTime() - 40 * 86400000).toISOString()),
   ])
 

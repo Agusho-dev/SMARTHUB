@@ -5,7 +5,7 @@ import { fetchBarberAttendance } from '@/lib/actions/barber-panel'
 import { AsistenciaClient } from './asistencia-client'
 
 export const metadata: Metadata = {
-    title: 'Mi Asistencia | Monaco Smart Barber',
+    title: 'Mi Asistencia',
 }
 
 export default async function AsistenciaPage() {

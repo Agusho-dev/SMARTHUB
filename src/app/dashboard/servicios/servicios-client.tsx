@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus, Pencil, Power, Trash2, Tag, ChevronDown, ChevronUp, Percent } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { createServiceAction, updateServiceAction } from '@/lib/actions/services'
 import { useBranchStore } from '@/stores/branch-store'
 import { formatCurrency } from '@/lib/format'
 import {
@@ -136,6 +137,13 @@ export function ServiciosClient({ services, branches, tags, barbers, commissions
 
   async function handleSave() {
     setSaving(true)
+    const overrides = Object.entries(barberOverrides)
+      .filter(([, val]) => val !== '' && Number(val) >= 0)
+      .map(([staffId, val]) => ({
+        staff_id: staffId,
+        commission_pct: Number(val),
+      }))
+
     const data = {
       name: form.name,
       price: Number(form.price),
@@ -147,41 +155,17 @@ export function ServiciosClient({ services, branches, tags, barbers, commissions
       default_commission_pct: form.default_commission_pct
         ? Number(form.default_commission_pct)
         : 0,
+      barber_overrides: overrides,
     }
 
-    let serviceId = editingId
+    const result = editingId
+      ? await updateServiceAction(editingId, data)
+      : await createServiceAction(data)
 
-    if (editingId) {
-      await supabase.from('services').update(data).eq('id', editingId)
-    } else {
-      const { data: inserted } = await supabase
-        .from('services')
-        .insert(data)
-        .select('id')
-        .single()
-      if (inserted) serviceId = inserted.id
-    }
-
-    // Save barber commission overrides
-    if (serviceId) {
-      // Delete existing overrides for this service
-      await supabase
-        .from('staff_service_commissions')
-        .delete()
-        .eq('service_id', serviceId)
-
-      // Insert non-empty overrides
-      const rows = Object.entries(barberOverrides)
-        .filter(([, val]) => val !== '' && Number(val) >= 0)
-        .map(([staffId, val]) => ({
-          staff_id: staffId,
-          service_id: serviceId!,
-          commission_pct: Number(val),
-        }))
-
-      if (rows.length > 0) {
-        await supabase.from('staff_service_commissions').insert(rows)
-      }
+    if ('error' in result && result.error) {
+      alert(result.error)
+      setSaving(false)
+      return
     }
 
     setSaving(false)

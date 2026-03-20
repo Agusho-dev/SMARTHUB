@@ -23,10 +23,15 @@ import {
   Trophy,
   AlertTriangle,
   Package,
+  Shield,
+  Percent,
 } from 'lucide-react'
 import { logout } from '@/lib/actions/auth'
+import { switchOrg } from '@/lib/actions/org-switcher'
 import { useBranchStore } from '@/stores/branch-store'
-import type { Branch } from '@/lib/types/database'
+import type { Branch, WhiteLabelConfig, OrgPlan } from '@/lib/types/database'
+import { ROUTE_FEATURE_GATES, canUseFeature, getMinPlanForFeature } from '@/lib/billing'
+import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -63,26 +68,51 @@ const navItems = [
   { href: '/dashboard/clientes', label: 'Clientes', icon: Users, requiredPermissions: ['clients.view'] },
   { href: '/dashboard/fidelizacion', label: 'Fidelización', icon: Gift, requiredPermissions: ['rewards.view'] },
   { href: '/dashboard/estadisticas', label: 'Estadísticas', icon: BarChart3, requiredPermissions: ['stats.view'] },
+  { href: '/dashboard/comisiones', label: 'Comisiones', icon: Percent, requiredPermissions: ['finances.view'] },
   { href: '/dashboard/finanzas', label: 'Finanzas', icon: DollarSign, requiredPermissions: ['finances.view', 'salary.view'] },
   { href: '/dashboard/calendario', label: 'Calendario', icon: CalendarDays, requiredPermissions: ['calendar.view'] },
   { href: '/dashboard/configuracion', label: 'Configuración', icon: Settings, requiredPermissions: ['settings.view'] },
+  { href: '/dashboard/plan', label: 'Plan', icon: Wallet, requiredPermissions: ['settings.view'] },
 ]
 
+
+interface OrgInfo {
+  id: string
+  name: string
+  slug: string
+}
 
 interface DashboardShellProps {
   user: { full_name: string; email: string | null; role: string }
   branches: Branch[]
   permissions: Record<string, boolean>
+  orgs?: OrgInfo[]
+  currentOrgId?: string
+  trialDaysRemaining?: number | null
+  whiteLabelConfig?: WhiteLabelConfig | null
+  orgPlan?: OrgPlan
+  isSuperAdmin?: boolean
   children: React.ReactNode
 }
 
-export function DashboardShell({ user, branches, permissions, children }: DashboardShellProps) {
+export function DashboardShell({ user, branches, permissions, orgs = [], currentOrgId, trialDaysRemaining, whiteLabelConfig, orgPlan = 'basic', isSuperAdmin = false, children }: DashboardShellProps) {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
   const { selectedBranchId, setSelectedBranchId } = useBranchStore()
   const [, startTransition] = useTransition()
 
   const handleLogout = () => startTransition(() => logout())
+  const currentOrg = orgs.find((o) => o.id === currentOrgId) ?? orgs[0]
+  const showOrgSwitcher = orgs.length > 1
+  const displayName = whiteLabelConfig?.app_name || currentOrg?.name || 'SmartHub'
+  const logoUrl = whiteLabelConfig?.logo_url
+
+  const handleSwitchOrg = (orgId: string) => {
+    startTransition(async () => {
+      await switchOrg(orgId)
+      window.location.reload()
+    })
+  }
 
   const initials = user.full_name
     .split(' ')
@@ -101,6 +131,8 @@ export function DashboardShell({ user, branches, permissions, children }: Dashbo
               item.href === '/dashboard'
                 ? pathname === '/dashboard'
                 : pathname.startsWith(item.href)
+            const gatedFeature = ROUTE_FEATURE_GATES[item.href]
+            const isLocked = gatedFeature ? !canUseFeature(orgPlan, gatedFeature) : false
             return (
               <Link
                 key={item.href}
@@ -110,14 +142,35 @@ export function DashboardShell({ user, branches, permissions, children }: Dashbo
                   'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                   isActive
                     ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                    : 'text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
+                    : 'text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground',
+                  isLocked && 'opacity-50'
                 )}
               >
                 <item.icon className="size-4 shrink-0" />
                 {item.label}
+                {isLocked && (
+                  <span className="ml-auto rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                    {getMinPlanForFeature(gatedFeature)}
+                  </span>
+                )}
               </Link>
             )
           })}
+        {isSuperAdmin && (
+          <Link
+            href="/dashboard/admin"
+            onClick={() => setMobileOpen(false)}
+            className={cn(
+              'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors mt-2 border-t border-sidebar-border pt-3',
+              pathname.startsWith('/dashboard/admin')
+                ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                : 'text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
+            )}
+          >
+            <Shield className="size-4 shrink-0" />
+            Super Admin
+          </Link>
+        )}
       </nav>
     )
   }
@@ -125,9 +178,35 @@ export function DashboardShell({ user, branches, permissions, children }: Dashbo
   function SidebarContent() {
     return (
       <div className="flex h-full flex-col">
-        <div className="flex h-14 items-center gap-2 px-6">
-          <Scissors className="size-5" />
-          <span className="text-lg font-bold tracking-tight">Monaco</span>
+        <div className="flex h-14 items-center gap-2 px-4">
+          {showOrgSwitcher ? (
+            <Select value={currentOrgId ?? ''} onValueChange={handleSwitchOrg}>
+              <SelectTrigger className="h-9 w-full border-sidebar-border bg-sidebar text-sidebar-foreground">
+                <div className="flex items-center gap-2 truncate">
+                  <Building2 className="size-4 shrink-0" />
+                  <SelectValue />
+                </div>
+              </SelectTrigger>
+              <SelectContent>
+                {orgs.map((org) => (
+                  <SelectItem key={org.id} value={org.id}>
+                    {org.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <div className="flex items-center gap-2 px-2">
+              {logoUrl ? (
+                <Image src={logoUrl} alt={displayName} width={24} height={24} className="size-6 shrink-0 rounded object-contain" />
+              ) : (
+                <Building2 className="size-5 shrink-0" />
+              )}
+              <span className="text-lg font-bold tracking-tight truncate">
+                {displayName}
+              </span>
+            </div>
+          )}
         </div>
         <Separator className="bg-sidebar-border" />
         <ScrollArea className="flex-1 py-4">
@@ -173,8 +252,12 @@ export function DashboardShell({ user, branches, permissions, children }: Dashbo
           </Button>
 
           <div className="flex items-center gap-2 lg:hidden">
-            <Scissors className="size-4" />
-            <span className="font-semibold">Monaco</span>
+            {logoUrl ? (
+              <Image src={logoUrl} alt={displayName} width={20} height={20} className="size-5 shrink-0 rounded object-contain" />
+            ) : (
+              <Building2 className="size-4" />
+            )}
+            <span className="font-semibold truncate">{displayName}</span>
           </div>
 
           <div className="flex-1" />
@@ -221,6 +304,21 @@ export function DashboardShell({ user, branches, permissions, children }: Dashbo
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
+
+        {trialDaysRemaining !== null && trialDaysRemaining !== undefined && (
+          <div className={cn(
+            'flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium',
+            trialDaysRemaining <= 0
+              ? 'bg-destructive text-destructive-foreground'
+              : trialDaysRemaining <= 3
+                ? 'bg-yellow-500/15 text-yellow-700 dark:text-yellow-400'
+                : 'bg-blue-500/10 text-blue-700 dark:text-blue-400'
+          )}>
+            {trialDaysRemaining <= 0
+              ? 'Tu período de prueba ha expirado. Actualizá tu plan para continuar.'
+              : `Prueba gratuita: ${trialDaysRemaining} día${trialDaysRemaining === 1 ? '' : 's'} restante${trialDaysRemaining === 1 ? '' : 's'}.`}
+          </div>
+        )}
 
         <main className="flex-1 overflow-y-auto p-4 lg:p-6">{children}</main>
       </div>

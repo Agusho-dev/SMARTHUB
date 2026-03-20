@@ -2,7 +2,7 @@ export type UserRole = 'owner' | 'admin' | 'receptionist' | 'barber'
 export type QueueStatus = 'waiting' | 'in_progress' | 'completed' | 'cancelled'
 export type PaymentMethod = 'cash' | 'card' | 'transfer'
 export type PointTxType = 'earned' | 'redeemed'
-export type StaffStatus = 'available'
+export type StaffStatus = 'available' | 'paused' | 'blocked'
 export type SalaryScheme = 'fixed' | 'commission' | 'hybrid'
 export type AttendanceAction = 'clock_in' | 'clock_out'
 export type IncentiveMetric = 'haircut_count' | 'content_post' | 'custom'
@@ -13,9 +13,74 @@ export type ReviewRequestStatus = 'pending' | 'completed' | 'expired'
 export type ReviewRatingCategory = 'high' | 'improvement' | 'low'
 export type BreakRequestStatus = 'pending' | 'approved' | 'rejected' | 'completed'
 export type ServiceAvailability = 'checkin' | 'upsell' | 'both'
+export type OrgStatus = 'trial' | 'active' | 'suspended' | 'churned'
+export type OrgPlan = 'basic' | 'pro' | 'enterprise'
+export type OrgRole = 'owner' | 'admin' | 'member'
+export type OrgMemberStatus = 'invited' | 'active' | 'suspended'
+
+export interface Organization {
+  id: string
+  name: string
+  slug: string
+  vertical: string
+  owner_user_id: string | null
+  plan: OrgPlan
+  status: OrgStatus
+  trial_ends_at: string | null
+  timezone: string
+  locale: string
+  currency: string
+  created_at: string
+  updated_at: string
+}
+
+export interface OrgSettings {
+  id: string
+  org_id: string
+  lost_client_days: number
+  at_risk_client_days: number
+  business_hours_open: string
+  business_hours_close: string
+  business_days: number[]
+  shift_end_margin_minutes: number
+  next_client_alert_minutes: number
+  grace_period_minutes: number
+  cookie_expiry_hours: number
+  face_detection_score_threshold: number
+  face_match_threshold: number
+  vertical_config: Record<string, unknown>
+  created_at: string
+  updated_at: string
+}
+
+export interface OrgMember {
+  id: string
+  org_id: string
+  user_id: string
+  staff_id: string | null
+  org_role: OrgRole
+  status: OrgMemberStatus
+  created_at: string
+}
+
+export interface WhiteLabelConfig {
+  id: string
+  org_id: string
+  logo_url: string | null
+  favicon_url: string | null
+  primary_color: string
+  secondary_color: string
+  accent_color: string
+  sidebar_color: string | null
+  custom_domain: string | null
+  app_name: string | null
+  created_at: string
+  updated_at: string
+}
 
 export interface Branch {
   id: string
+  org_id: string
   name: string
   address: string | null
   phone: string | null
@@ -31,6 +96,7 @@ export interface Branch {
 
 export interface ReviewRequest {
   id: string
+  org_id: string
   client_id: string
   branch_id: string
   visit_id: string
@@ -44,6 +110,7 @@ export interface ReviewRequest {
 
 export interface ClientReview {
   id: string
+  org_id: string
   review_request_id: string
   client_id: string
   branch_id: string
@@ -57,6 +124,7 @@ export interface ClientReview {
 
 export interface Staff {
   id: string
+  org_id: string
   auth_user_id: string | null
   branch_id: string | null
   role: UserRole
@@ -78,6 +146,7 @@ export interface Staff {
 
 export interface Role {
   id: string
+  org_id: string
   name: string
   description: string | null
   permissions: Record<string, boolean>
@@ -89,6 +158,7 @@ export interface Role {
 
 export interface RoleBranchScope {
   id: string
+  org_id: string
   role_id: string
   branch_id: string
   branch?: Branch
@@ -96,6 +166,7 @@ export interface RoleBranchScope {
 
 export interface Client {
   id: string
+  org_id: string
   phone: string
   name: string
   auth_user_id: string | null
@@ -109,6 +180,7 @@ export interface Client {
 
 export interface ClientFaceDescriptor {
   id: string
+  org_id: string
   client_id: string
   descriptor: number[]
   quality_score: number
@@ -118,6 +190,7 @@ export interface ClientFaceDescriptor {
 
 export interface StaffFaceDescriptor {
   id: string
+  org_id: string
   staff_id: string
   descriptor: number[]
   quality_score: number
@@ -127,6 +200,7 @@ export interface StaffFaceDescriptor {
 
 export interface Service {
   id: string
+  org_id: string
   branch_id: string | null
   name: string
   price: number
@@ -140,6 +214,7 @@ export interface Service {
 
 export interface StaffServiceCommission {
   id: string
+  org_id: string
   staff_id: string
   service_id: string
   commission_pct: number
@@ -151,6 +226,7 @@ export interface StaffServiceCommission {
 
 export interface Product {
   id: string
+  org_id: string
   branch_id: string
   name: string
   cost: number
@@ -164,6 +240,7 @@ export interface Product {
 
 export interface ProductSale {
   id: string
+  org_id: string
   visit_id: string | null
   product_id: string
   barber_id: string
@@ -178,6 +255,7 @@ export interface ProductSale {
 
 export interface QueueEntry {
   id: string
+  org_id: string
   branch_id: string
   client_id: string | null
   barber_id: string | null
@@ -200,6 +278,7 @@ export interface QueueEntry {
 
 export interface Visit {
   id: string
+  org_id: string
   branch_id: string
   client_id: string
   barber_id: string
@@ -225,6 +304,7 @@ export interface Visit {
 
 export interface VisitPhoto {
   id: string
+  org_id: string
   visit_id: string
   storage_path: string
   order_index: number
@@ -233,6 +313,7 @@ export interface VisitPhoto {
 
 export interface ServiceTag {
   id: string
+  org_id: string
   name: string
   is_active: boolean
   created_at: string
@@ -240,6 +321,7 @@ export interface ServiceTag {
 
 export interface RewardsConfig {
   id: string
+  org_id: string
   branch_id: string | null
   points_per_visit: number
   redemption_threshold: number
@@ -251,6 +333,7 @@ export interface RewardsConfig {
 
 export interface ClientPoints {
   id: string
+  org_id: string
   client_id: string
   branch_id: string | null
   points_balance: number
@@ -261,6 +344,7 @@ export interface ClientPoints {
 
 export interface PointTransaction {
   id: string
+  org_id: string
   client_id: string
   visit_id: string | null
   points: number
@@ -269,7 +353,19 @@ export interface PointTransaction {
   created_at: string
 }
 
+export interface ClientLoyaltyState {
+  id: string
+  org_id: string
+  client_id: string
+  total_visits: number
+  current_streak: number
+  last_visit_at: string
+  created_at: string
+  updated_at: string
+}
+
 export interface BranchOccupancy {
+  org_id: string
   branch_id: string
   branch_name: string
   clients_waiting: number
@@ -292,21 +388,22 @@ export interface AppSettings {
 
 export interface PaymentAccount {
   id: string
+  org_id: string
   branch_id: string
   name: string
-  bank_name: string | null
-  cbu_cvu: string | null
-  alias: string | null
+  alias_or_cbu: string | null
   is_active: boolean
   daily_limit: number | null
   sort_order: number
   accumulated_today: number
   last_reset_date: string
   created_at: string
+  updated_at: string
 }
 
 export interface ExpenseTicket {
   id: string
+  org_id: string
   branch_id: string
   amount: number
   category: string
@@ -322,6 +419,7 @@ export interface ExpenseTicket {
 
 export interface TransferLog {
   id: string
+  org_id: string
   visit_id: string | null
   payment_account_id: string
   amount: number
@@ -333,6 +431,7 @@ export interface TransferLog {
 
 export interface FixedExpense {
   id: string
+  org_id: string
   branch_id: string
   name: string
   category: string | null
@@ -345,6 +444,7 @@ export interface FixedExpense {
 
 export interface BreakConfig {
   id: string
+  org_id: string
   branch_id: string
   name: string
   duration_minutes: number
@@ -355,6 +455,7 @@ export interface BreakConfig {
 
 export interface BreakRequest {
   id: string
+  org_id: string
   staff_id: string
   branch_id: string
   break_config_id: string
@@ -372,48 +473,9 @@ export interface BreakRequest {
   break_config?: BreakConfig
 }
 
-export interface PaymentAccount {
-  id: string
-  branch_id: string
-  name: string
-  alias_or_cbu: string | null
-  is_active: boolean
-  daily_limit: number | null
-  sort_order: number
-  accumulated_today: number
-  last_reset_date: string
-  created_at: string
-  updated_at: string
-}
-
-export interface ExpenseTicket {
-  id: string
-  branch_id: string
-  amount: number
-  category: string
-  description: string | null
-  receipt_url: string | null
-  created_by: string | null
-  payment_account_id: string | null
-  expense_date: string
-  created_at: string
-  created_by_staff?: Staff
-  payment_account?: PaymentAccount
-}
-
-export interface TransferLog {
-  id: string
-  visit_id: string | null
-  payment_account_id: string
-  amount: number
-  branch_id: string
-  transferred_at: string
-  payment_account?: PaymentAccount
-  visit?: Visit
-}
-
 export interface StaffSchedule {
   id: string
+  org_id: string
   staff_id: string
   day_of_week: number
   block_index: number
@@ -427,6 +489,7 @@ export interface StaffSchedule {
 
 export interface StaffScheduleException {
   id: string
+  org_id: string
   staff_id: string
   exception_date: string
   is_absent: boolean
@@ -437,6 +500,7 @@ export interface StaffScheduleException {
 
 export interface AttendanceLog {
   id: string
+  org_id: string
   staff_id: string
   branch_id: string
   action_type: AttendanceAction
@@ -448,6 +512,7 @@ export interface AttendanceLog {
 
 export interface SalaryConfig {
   id: string
+  org_id: string
   staff_id: string
   scheme: SalaryScheme
   base_amount: number
@@ -459,6 +524,7 @@ export interface SalaryConfig {
 
 export interface SalaryPayment {
   id: string
+  org_id: string
   staff_id: string
   period_start: string
   period_end: string
@@ -473,6 +539,7 @@ export interface SalaryPayment {
 
 export interface IncentiveRule {
   id: string
+  org_id: string
   branch_id: string
   name: string
   description: string | null
@@ -487,6 +554,7 @@ export interface IncentiveRule {
 
 export interface IncentiveAchievement {
   id: string
+  org_id: string
   staff_id: string
   rule_id: string
   period_label: string
@@ -499,6 +567,7 @@ export interface IncentiveAchievement {
 
 export interface DisciplinaryRule {
   id: string
+  org_id: string
   branch_id: string
   event_type: DisciplinaryEventType
   occurrence_number: number
@@ -511,6 +580,7 @@ export interface DisciplinaryRule {
 
 export interface DisciplinaryEvent {
   id: string
+  org_id: string
   staff_id: string
   branch_id: string
   event_type: DisciplinaryEventType
@@ -525,9 +595,62 @@ export interface DisciplinaryEvent {
   staff?: Staff
 }
 
+export type CommissionType = 'percentage' | 'fixed_amount'
+export type CustomFieldType = 'text' | 'number' | 'boolean' | 'select' | 'date'
+export type CustomFieldEntityType = 'client' | 'visit' | 'service' | 'staff'
+
+export interface CommissionRule {
+  id: string
+  org_id: string
+  name: string
+  priority: number
+  staff_id: string | null
+  service_id: string | null
+  branch_id: string | null
+  commission_type: CommissionType
+  commission_value: number
+  valid_from: string | null
+  valid_until: string | null
+  is_active: boolean
+  created_at: string
+  updated_at: string
+  staff?: Staff
+  service?: Service
+  branch?: Branch
+}
+
+export interface CustomFieldDefinition {
+  id: string
+  org_id: string
+  entity_type: CustomFieldEntityType
+  field_key: string
+  field_label: string
+  field_type: CustomFieldType
+  options: unknown[] | null
+  is_required: boolean
+  sort_order: number
+  is_active: boolean
+  created_at: string
+}
+
+export interface CustomFieldValue {
+  id: string
+  org_id: string
+  field_definition_id: string
+  entity_id: string
+  value: unknown
+  created_at: string
+  updated_at: string
+  field_definition?: CustomFieldDefinition
+}
+
 export interface Database {
   public: {
     Tables: {
+      organizations: { Row: Organization; Insert: Partial<Organization> & Pick<Organization, 'name' | 'slug'>; Update: Partial<Organization> }
+      org_settings: { Row: OrgSettings; Insert: Partial<OrgSettings> & Pick<OrgSettings, 'org_id'>; Update: Partial<OrgSettings> }
+      org_members: { Row: OrgMember; Insert: Partial<OrgMember> & Pick<OrgMember, 'org_id' | 'user_id' | 'org_role'>; Update: Partial<OrgMember> }
+      white_label_config: { Row: WhiteLabelConfig; Insert: Partial<WhiteLabelConfig> & Pick<WhiteLabelConfig, 'org_id'>; Update: Partial<WhiteLabelConfig> }
       branches: { Row: Branch; Insert: Partial<Branch> & Pick<Branch, 'name'>; Update: Partial<Branch> }
       payment_accounts: { Row: PaymentAccount; Insert: Partial<PaymentAccount> & Pick<PaymentAccount, 'branch_id' | 'name'>; Update: Partial<PaymentAccount> }
       expense_tickets: { Row: ExpenseTicket; Insert: Partial<ExpenseTicket> & Pick<ExpenseTicket, 'branch_id' | 'amount' | 'category'>; Update: Partial<ExpenseTicket> }
@@ -543,6 +666,7 @@ export interface Database {
       rewards_config: { Row: RewardsConfig; Insert: Partial<RewardsConfig>; Update: Partial<RewardsConfig> }
       client_points: { Row: ClientPoints; Insert: Partial<ClientPoints> & Pick<ClientPoints, 'client_id'>; Update: Partial<ClientPoints> }
       point_transactions: { Row: PointTransaction; Insert: Partial<PointTransaction> & Pick<PointTransaction, 'client_id' | 'points' | 'type'>; Update: Partial<PointTransaction> }
+      client_loyalty_states: { Row: ClientLoyaltyState; Insert: Partial<ClientLoyaltyState> & Pick<ClientLoyaltyState, 'client_id'>; Update: Partial<ClientLoyaltyState> }
       app_settings: { Row: AppSettings; Insert: Partial<AppSettings>; Update: Partial<AppSettings> }
       fixed_expenses: { Row: FixedExpense; Insert: Partial<FixedExpense> & Pick<FixedExpense, 'branch_id' | 'name' | 'amount'>; Update: Partial<FixedExpense> }
       visit_photos: { Row: VisitPhoto; Insert: Partial<VisitPhoto> & Pick<VisitPhoto, 'visit_id' | 'storage_path'>; Update: Partial<VisitPhoto> }
@@ -562,6 +686,11 @@ export interface Database {
       disciplinary_events: { Row: DisciplinaryEvent; Insert: Partial<DisciplinaryEvent> & Pick<DisciplinaryEvent, 'staff_id' | 'branch_id' | 'event_type'>; Update: Partial<DisciplinaryEvent> }
       roles: { Row: Role; Insert: Partial<Role> & Pick<Role, 'name'>; Update: Partial<Role> }
       role_branch_scope: { Row: RoleBranchScope; Insert: Partial<RoleBranchScope> & Pick<RoleBranchScope, 'role_id' | 'branch_id'>; Update: Partial<RoleBranchScope> }
+      review_requests: { Row: ReviewRequest; Insert: Partial<ReviewRequest> & Pick<ReviewRequest, 'client_id' | 'branch_id' | 'visit_id' | 'token'>; Update: Partial<ReviewRequest> }
+      client_reviews: { Row: ClientReview; Insert: Partial<ClientReview> & Pick<ClientReview, 'review_request_id' | 'client_id' | 'branch_id' | 'rating'>; Update: Partial<ClientReview> }
+      commission_rules: { Row: CommissionRule; Insert: Partial<CommissionRule> & Pick<CommissionRule, 'org_id' | 'name' | 'commission_value'>; Update: Partial<CommissionRule> }
+      custom_field_definitions: { Row: CustomFieldDefinition; Insert: Partial<CustomFieldDefinition> & Pick<CustomFieldDefinition, 'org_id' | 'entity_type' | 'field_key' | 'field_label' | 'field_type'>; Update: Partial<CustomFieldDefinition> }
+      custom_field_values: { Row: CustomFieldValue; Insert: Partial<CustomFieldValue> & Pick<CustomFieldValue, 'org_id' | 'field_definition_id' | 'entity_id' | 'value'>; Update: Partial<CustomFieldValue> }
     }
     Views: {
       branch_occupancy: { Row: BranchOccupancy }

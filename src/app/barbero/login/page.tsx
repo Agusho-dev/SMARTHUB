@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { loginWithPin } from "@/lib/actions/auth"
 import type { Branch, Staff } from "@/lib/types/database"
@@ -35,6 +36,7 @@ function getInitials(name: string) {
 }
 
 export default function BarberLoginPage() {
+  const searchParams = useSearchParams()
   const [step, setStep] = useState<Step>("branch")
   const [branches, setBranches] = useState<Branch[]>([])
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null)
@@ -46,19 +48,36 @@ export default function BarberLoginPage() {
   const [loadingBarbers, setLoadingBarbers] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [loginBlock, setLoginBlock] = useState<LoginBlock>(null)
+  const [orgName, setOrgName] = useState("Barber.OS")
 
   useEffect(() => {
     const supabase = createClient()
-    supabase
-      .from("branches")
-      .select("*")
-      .eq("is_active", true)
-      .order("name")
-      .then(({ data }) => {
-        setBranches(data ?? [])
-        setLoadingBranches(false)
-      })
-  }, [])
+    const orgSlug = searchParams.get("org")
+
+    async function init() {
+      // Resolve org from URL
+      let resolvedOrgId: string | null = null
+      if (orgSlug) {
+        const { data: org } = await supabase
+          .from("organizations")
+          .select("id, name")
+          .eq("slug", orgSlug)
+          .eq("status", "active")
+          .single()
+        resolvedOrgId = org?.id ?? null
+        if (org) setOrgName(org.name)
+      }
+
+      // Load branches scoped to org
+      let query = supabase.from("branches").select("*").eq("is_active", true).order("name")
+      if (resolvedOrgId) query = query.eq("org_id", resolvedOrgId)
+      const { data } = await query
+      setBranches(data ?? [])
+      setLoadingBranches(false)
+    }
+
+    init()
+  }, [searchParams])
 
   useEffect(() => {
     if (!selectedBranch) return
@@ -163,7 +182,7 @@ export default function BarberLoginPage() {
           <Scissors className="size-5 text-foreground" />
         </div>
         <h1 className="text-lg font-semibold tracking-tight">
-          Monaco Smart Barber
+          {orgName}
         </h1>
       </div>
 

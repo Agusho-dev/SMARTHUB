@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { getServerOrgId } from '@/lib/actions/helpers'
 
 export async function saveVisitDetails(
   visitId: string,
@@ -19,6 +20,7 @@ export async function saveVisitDetails(
   if (updateError) return { error: updateError.message }
 
   if (photoPaths.length > 0) {
+    const orgId = await getServerOrgId()
     const { error: photoError } = await supabase
       .from('visit_photos')
       .insert(
@@ -26,6 +28,7 @@ export async function saveVisitDetails(
           visit_id: visitId,
           storage_path: path,
           order_index: i,
+          org_id: orgId,
         }))
       )
     if (photoError) return { error: photoError.message }

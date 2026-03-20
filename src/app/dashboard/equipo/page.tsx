@@ -1,10 +1,12 @@
 import { createClient } from '@/lib/supabase/server'
+import { getOrgIdFromUser } from '@/lib/org-context'
+import { redirect } from 'next/navigation'
 import { EquipoClient } from './equipo-client'
 import type { Metadata } from 'next'
 import type { Role } from '@/lib/types/database'
 
 export const metadata: Metadata = {
-    title: 'Equipo | Monaco Smart Barber',
+    title: 'Equipo',
 }
 
 export default async function EquipoPage() {
@@ -45,6 +47,9 @@ export default async function EquipoPage() {
         isOwner = currentStaff?.role === 'owner'
     }
 
+    const orgId = await getOrgIdFromUser()
+    if (!orgId) redirect('/login')
+
     const [
         { data: barbers },
         { data: branches },
@@ -60,46 +65,54 @@ export default async function EquipoPage() {
         { data: breakOvertimeHistory },
         { data: serviceHistory },
     ] = await Promise.all([
-        supabase.from('staff').select('*, branch:branches(*)').order('full_name'),
-        supabase.from('branches').select('*').eq('is_active', true).order('name'),
+        supabase.from('staff').select('*, branch:branches(*)').eq('org_id', orgId).order('full_name'),
+        supabase.from('branches').select('*').eq('org_id', orgId).eq('is_active', true).order('name'),
         supabase
             .from('visits')
             .select('barber_id, amount')
+            .eq('org_id', orgId)
             .gte('completed_at', todayStr)
             .lt('completed_at', tomorrowStr),
-        supabase.from('break_configs').select('*').order('name'),
-        supabase.from('incentive_rules').select('*').order('name'),
+        supabase.from('break_configs').select('*').eq('org_id', orgId).order('name'),
+        supabase.from('incentive_rules').select('*').eq('org_id', orgId).order('name'),
         supabase
             .from('incentive_achievements')
             .select('*, rule:incentive_rules(name)')
+            .eq('org_id', orgId)
             .eq('period_label', defaultPeriod),
         supabase
             .from('disciplinary_rules')
             .select('*')
+            .eq('org_id', orgId)
             .order('event_type')
             .order('occurrence_number'),
         supabase
             .from('disciplinary_events')
             .select('*, staff:staff(id, full_name, branch_id)')
+            .eq('org_id', orgId)
             .gte('event_date', fromDate)
             .order('event_date', { ascending: false }),
         supabase
             .from('roles')
             .select('*, role_branch_scope(branch_id)')
+            .eq('org_id', orgId)
             .order('name'),
         supabase
             .from('break_requests')
             .select('*, staff:staff_id(id, full_name), break_config:break_config_id(name, duration_minutes)')
+            .eq('org_id', orgId)
             .in('status', ['pending', 'approved'])
             .order('requested_at', { ascending: true }),
         supabase
             .from('queue_entries')
             .select('id, barber_id, branch_id, started_at, break_request_id, barber:staff(id, full_name, branch_id), break_request:break_requests(id, branch_id, break_config:break_configs(name, duration_minutes))')
+            .eq('org_id', orgId)
             .eq('is_break', true)
             .eq('status', 'in_progress'),
         supabase
             .from('break_requests')
             .select('*, staff:staff_id(id, full_name, branch_id), break_config:break_config_id(name, duration_minutes)')
+            .eq('org_id', orgId)
             .eq('status', 'completed')
             .gt('overtime_seconds', 0)
             .gte('actual_completed_at', thirtyDaysAgoStr)
@@ -107,6 +120,7 @@ export default async function EquipoPage() {
         supabase
             .from('visits')
             .select('id, amount, payment_method, commission_amount, started_at, completed_at, service:services(name), client:clients(name), barber:staff(id, full_name)')
+            .eq('org_id', orgId)
             .gte('completed_at', fromDate)
             .order('completed_at', { ascending: false })
             .limit(500),

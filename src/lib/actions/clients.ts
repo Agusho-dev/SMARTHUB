@@ -1,6 +1,6 @@
 'use server'
 
-import { createAdminClient } from '@/lib/supabase/server'
+import { createOrgScopedAdmin } from '@/lib/actions/helpers'
 import { revalidatePath } from 'next/cache'
 
 export async function updateClientNotes(
@@ -8,15 +8,15 @@ export async function updateClientNotes(
   notes: string | null,
   instagram: string | null
 ) {
-  const supabase = createAdminClient()
+  const scoped = await createOrgScopedAdmin()
 
-  const { error } = await supabase
-    .from('clients')
+  const { error } = await scoped.from('clients')
     .update({
       notes: notes || null,
       instagram: instagram || null
     })
     .eq('id', clientId)
+    .eq('org_id', scoped.org_id)
 
   if (error) {
     return { error: 'Error al guardar notas' }

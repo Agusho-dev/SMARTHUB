@@ -1,19 +1,25 @@
 import { createClient } from '@/lib/supabase/server'
+import { getOrgIdFromUser } from '@/lib/org-context'
+import { redirect } from 'next/navigation'
 import { DescansosDashboard } from './descansos-client'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Descansos | Monaco Smart Barber',
+  title: 'Descansos',
 }
 
 export default async function DescansosPage() {
   const supabase = await createClient()
+  const orgId = await getOrgIdFromUser()
+  if (!orgId) redirect('/login')
+
   const [{ data: breakConfigs }, { data: branches }, { data: breakRequests }] = await Promise.all([
-    supabase.from('break_configs').select('*').order('name'),
-    supabase.from('branches').select('*').eq('is_active', true).order('name'),
+    supabase.from('break_configs').select('*').eq('org_id', orgId).order('name'),
+    supabase.from('branches').select('*').eq('org_id', orgId).eq('is_active', true).order('name'),
     supabase
       .from('break_requests')
       .select('*, staff:staff_id(id, full_name), break_config:break_config_id(name, duration_minutes)')
+      .eq('org_id', orgId)
       .in('status', ['pending', 'approved'])
       .order('requested_at', { ascending: true }),
   ])

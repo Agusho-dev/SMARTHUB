@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getServerOrgId } from '@/lib/actions/helpers'
 import { revalidatePath } from 'next/cache'
 
 export async function updateAppSettings(formData: FormData) {
@@ -34,13 +35,17 @@ export async function updateAppSettings(formData: FormData) {
       .eq('id', existing.id)
     opError = error
   } else {
+    const org_id = await getServerOrgId()
     const { error } = await supabase
       .from('app_settings')
-      .insert([updateData])
+      .insert([{ ...updateData, org_id }])
     opError = error
   }
 
-  if (opError) return { error: opError.message }
+  if (opError) {
+    console.error('updateAppSettings error:', opError)
+    return { error: 'No se pudo actualizar el registro' }
+  }
 
   // Sync to all branches since it applies to all of them globally
   const { error: branchError } = await supabase
@@ -52,7 +57,10 @@ export async function updateAppSettings(formData: FormData) {
     })
     .not('id', 'is', null) // Match all existing branches
 
-  if (branchError) return { error: branchError.message }
+  if (branchError) {
+    console.error('updateAppSettings branchSync error:', branchError)
+    return { error: 'No se pudo actualizar el registro' }
+  }
 
   revalidatePath('/dashboard/configuracion')
   return { success: true }
@@ -78,10 +86,14 @@ export async function updateRewardsConfig(formData: FormData) {
       .update(data)
       .eq('id', id))
   } else {
-    ; ({ error } = await supabase.from('rewards_config').insert(data))
+    const org_id = await getServerOrgId()
+    ; ({ error } = await supabase.from('rewards_config').insert({ ...data, org_id }))
   }
 
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('updateRewardsConfig error:', error)
+    return { error: 'No se pudo actualizar el registro' }
+  }
   revalidatePath('/dashboard/configuracion')
   return { success: true }
 }

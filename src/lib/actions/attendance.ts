@@ -1,11 +1,13 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getServerOrgId } from '@/lib/actions/helpers'
 import { createDisciplinaryEvent } from './disciplinary'
 import { revalidatePath } from 'next/cache'
 
 export async function registerBarberClockIn(staffId: string, branchId: string, faceVerified: boolean) {
     const supabase = await createClient()
+    const org_id = await getServerOrgId()
 
     // 1. Insert the attendance log
     const { error: logError } = await supabase.from('attendance_logs').insert({
@@ -13,6 +15,7 @@ export async function registerBarberClockIn(staffId: string, branchId: string, f
         branch_id: branchId,
         action_type: 'clock_in',
         face_verified: faceVerified,
+        org_id,
     })
 
     if (logError) {
@@ -90,12 +93,14 @@ export async function registerBarberClockIn(staffId: string, branchId: string, f
 
 export async function registerBarberClockOut(staffId: string, branchId: string, faceVerified: boolean) {
     const supabase = await createClient()
+    const org_id = await getServerOrgId()
 
     const { error: logError } = await supabase.from('attendance_logs').insert({
         staff_id: staffId,
         branch_id: branchId,
         action_type: 'clock_out',
         face_verified: faceVerified,
+        org_id,
     })
 
     if (logError) {

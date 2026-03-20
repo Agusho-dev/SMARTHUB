@@ -13,7 +13,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
-import { Scissors, Loader2 } from "lucide-react"
+import { Zap, Loader2 } from "lucide-react"
+import Link from "next/link"
 
 type LoginState = {
   error?: string
@@ -37,12 +38,12 @@ export default function StaffLoginPage() {
     <Card className="w-full max-w-sm">
       <CardHeader className="text-center">
         <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-full border border-muted-foreground/25">
-          <Scissors className="size-5 text-foreground" />
+          <Zap className="size-5 text-foreground" />
         </div>
         <CardTitle className="text-xl tracking-tight">
-          Monaco Smart Barber
+          SmartHub
         </CardTitle>
-        <CardDescription>Acceso al panel de administración</CardDescription>
+        <CardDescription>Iniciá sesión para acceder a tu negocio</CardDescription>
       </CardHeader>
 
       <CardContent>
@@ -80,6 +81,13 @@ export default function StaffLoginPage() {
             {isPending && <Loader2 className="size-4 animate-spin" />}
             Iniciar sesión
           </Button>
+
+          <p className="text-center text-sm text-muted-foreground">
+            ¿No tenés cuenta?{" "}
+            <Link href="/signup" className="underline underline-offset-4 hover:text-foreground">
+              Creá tu organización
+            </Link>
+          </p>
         </form>
       </CardContent>
     </Card>

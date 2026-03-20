@@ -666,7 +666,7 @@ export function ClientesClient({ clients, visits, points }: Props) {
                                           return
                                         }
                                         const url = `${window.location.origin}/review/${res.token}`
-                                        const msg = `¡Hola ${detailClient?.name}! Gracias por visitarnos en Monaco Smart Barber. Podés contarnos qué te pareció el servicio acá: ${url}`
+                                        const msg = `¡Hola ${detailClient?.name}! Gracias por visitarnos. Podés contarnos qué te pareció el servicio acá: ${url}`
                                         window.open(`https://wa.me/${detailClient?.phone.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank')
                                       } finally {
                                         setRequestingReview(null)
